@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AndroidCrypt — ファイル暗号化・復号</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-alt: #f0f3f8;
+      --border: #dce3ee;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #0b57d0;
+      --primary-hover: #0842a0;
+      --primary-soft: #e0ecff;
+      --primary-soft-text: #062e6f;
+      --success-bg: #dcfce7;
+      --success-text: #14532d;
+      --success-border: #86efac;
+      --error-bg: #fee2e2;
+      --error-text: #7f1d1d;
+      --error-border: #fca5a5;
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Segoe UI", sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 20px 14px 40px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .ghost-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: border-color 0.15s;
+    }
+
+    .ghost-btn:hover {
+      border-color: var(--primary);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      background: var(--surface-alt);
+      border-radius: 12px;
+    }
+
+    .mode-btn {
+      min-height: 44px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+    }
+
+    .mode-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: 12px;
+      padding: 24px 16px;
+      text-align: center;
+      background: var(--surface-alt);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .dropzone-main {
+      font-size: 0.94rem;
+      font-weight: 700;
+      margin: 6px 0 2px;
+    }
+
+    .dropzone-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .file-info {
+      min-width: 0;
+    }
+
+    .file-name {
+      font-size: 0.9rem;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-meta {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .check-note {
+      margin: 4px 0 0 26px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .pass-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .input {
+      width: 100%;
+      min-width: 0;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.96rem;
+      padding: 11px 13px;
+      font-family: inherit;
+    }
+
+    .input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    .primary-btn {
+      width: 100%;
+      min-height: 50px;
+      border: none;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.96rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+
+    .banner.show {
+      display: flex;
+    }
+
+    .banner.error {
+      background: var(--error-bg);
+      color: var(--error-text);
+      border: 1px solid var(--error-border);
+    }
+
+    .banner.success {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border: 1px solid var(--success-border);
+    }
+
+    .banner-close {
+      border: none;
+      background: transparent;
+      color: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 6px;
+      flex-shrink: 0;
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-wrap">
+        <div class="logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2"/>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+          </svg>
+        </div>
+        <div>
+          <h1>AndroidCrypt</h1>
+          <p class="subtitle">AES-256-GCM でファイルを暗号化・復号（端末内処理）</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="card">
+      <div class="mode-switch" role="group" aria-label="処理モード切替">
+        <button type="button" id="modeEncryptBtn" class="mode-btn active">暗号化</button>
+        <button type="button" id="modeDecryptBtn" class="mode-btn">復号</button>
+      </div>
+
+      <div id="errorBanner" class="banner error" role="alert">
+        <span id="errorText"></span>
+        <button type="button" id="closeErrorBtn" class="banner-close" aria-label="閉じる">✕</button>
+      </div>
+
+      <div id="statusBanner" class="banner success" role="status">
+        <span id="statusText"></span>
+        <button type="button" id="closeStatusBtn" class="banner-close" aria-label="閉じる">✕</button>
+      </div>
+
+      <div>
+        <span class="field-label">1. ファイルを選択</span>
+        <input type="file" id="fileInput" class="hidden" />
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="ファイルを選択">
+          <div style="font-size: 1.6rem;">📁</div>
+          <div class="dropzone-main">タップしてファイルを選択</div>
+        </div>
+
+        <div id="selectedFileRow" class="file-row hidden">
+          <div class="file-info">
+            <div id="selectedFileName" class="file-name"></div>
+            <div id="selectedFileMeta" class="file-meta"></div>
+          </div>
+          <button type="button" id="clearFileBtn" class="ghost-btn">変更</button>
+        </div>
+
+        <label class="check-row" for="deleteOriginalCheck">
+          <input type="checkbox" id="deleteOriginalCheck" />
+          <span>元のデータを削除する</span>
+        </label>
+        <p id="deleteOriginalNote" class="check-note hidden">※ブラウザの仕様上、端末内の元ファイルは自動削除できないため、完了後に選択を解除し手動削除を案内します。</p>
+      </div>
+
+      <div>
+        <label class="field-label" for="passphraseInput">2. パスフレーズ</label>
+        <div class="pass-row">
+          <input
+            type="password"
+            id="passphraseInput"
+            class="input"
+            autocomplete="off"
+            placeholder="パスフレーズを入力"
+          />
+          <button type="button" id="togglePassVisBtn" class="ghost-btn" style="min-width: 46px; padding: 0;" aria-label="パスフレーズを表示" title="表示／非表示">
+            <svg id="eyeOpenIcon" class="hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <svg id="eyeOffIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+              <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="passphraseConfirmWrap">
+        <label class="field-label" for="passphraseConfirmInput">3. パスフレーズ（確認）</label>
+        <input
+          type="password"
+          id="passphraseConfirmInput"
+          class="input"
+          autocomplete="off"
+          placeholder="確認のためもう一度入力"
+        />
+      </div>
+
+      <button type="button" id="runFileBtn" class="primary-btn" disabled>暗号化して保存</button>
+
+      <div id="fileResultRow" class="file-row hidden">
+        <div class="file-info">
+          <div id="resultFileName" class="file-name"></div>
+          <div id="resultFileMeta" class="file-meta"></div>
+        </div>
+        <div class="result-actions">
+          <button type="button" id="downloadFileBtn" class="ghost-btn">保存</button>
+          <button type="button" id="shareFileBtn" class="ghost-btn hidden">共有</button>
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const MAGIC = new Uint8Array([0x41, 0x43, 0x30, 0x31]); // AC01
+      const FORMAT_VERSION = 0x01;
+      const MODE_KEYSTORE = 0x01;
+      const MODE_PASSPHRASE = 0x02;
+      const SALT_LEN = 16;
+      const IV_LEN = 12;
+      const PBKDF2_ITERATIONS = 120000;
+      const ENCRYPTED_EXT = ".acrypt";
+
+      const state = {
+        mode: "encrypt",
+        passVisible: false,
+        isProcessing: false,
+        selectedFile: null,
+        resultBlob: null,
+        resultFileName: "",
+        resultObjectUrl: null
+      };
+
+      const el = {
+        modeEncryptBtn: document.getElementById("modeEncryptBtn"),
+        modeDecryptBtn: document.getElementById("modeDecryptBtn"),
+        errorBanner: document.getElementById("errorBanner"),
+        errorText: document.getElementById("errorText"),
+        closeErrorBtn: document.getElementById("closeErrorBtn"),
+        statusBanner: document.getElementById("statusBanner"),
+        statusText: document.getElementById("statusText"),
+        closeStatusBtn: document.getElementById("closeStatusBtn"),
+        fileInput: document.getElementById("fileInput"),
+        dropzone: document.getElementById("dropzone"),
+        selectedFileRow: document.getElementById("selectedFileRow"),
+        selectedFileName: document.getElementById("selectedFileName"),
+        selectedFileMeta: document.getElementById("selectedFileMeta"),
+        clearFileBtn: document.getElementById("clearFileBtn"),
+        deleteOriginalCheck: document.getElementById("deleteOriginalCheck"),
+        deleteOriginalNote: document.getElementById("deleteOriginalNote"),
+        passphraseInput: document.getElementById("passphraseInput"),
+        passphraseConfirmWrap: document.getElementById("passphraseConfirmWrap"),
+        passphraseConfirmInput: document.getElementById("passphraseConfirmInput"),
+        togglePassVisBtn: document.getElementById("togglePassVisBtn"),
+        eyeOpenIcon: document.getElementById("eyeOpenIcon"),
+        eyeOffIcon: document.getElementById("eyeOffIcon"),
+        runFileBtn: document.getElementById("runFileBtn"),
+        fileResultRow: document.getElementById("fileResultRow"),
+        resultFileName: document.getElementById("resultFileName"),
+        resultFileMeta: document.getElementById("resultFileMeta"),
+        downloadFileBtn: document.getElementById("downloadFileBtn"),
+        shareFileBtn: document.getElementById("shareFileBtn")
+      };
+
+      function showError(msg) {
+        el.errorText.textContent = msg;
+        el.errorBanner.classList.add("show");
+        el.statusBanner.classList.remove("show");
+      }
+
+      function showStatus(msg) {
+        el.statusText.textContent = msg;
+        el.statusBanner.classList.add("show");
+        el.errorBanner.classList.remove("show");
+      }
+
+      function clearBanners() {
+        el.errorBanner.classList.remove("show");
+        el.statusBanner.classList.remove("show");
+      }
+
+      function ensureWebCrypto() {
+        if (!window.crypto || !window.crypto.subtle) {
+          throw new Error("このブラウザ環境では暗号化機能を利用できません。HTTPS（GitHub Pages など）または最新のブラウザで開いてください。");
+        }
+      }
+
+      async function deriveAesKey(passphrase, salt, usages) {
+        const passBytes = new TextEncoder().encode(passphrase);
+        const baseKey = await crypto.subtle.importKey("raw", passBytes, "PBKDF2", false, ["deriveKey"]);
+        const key = await crypto.subtle.deriveKey(
+          { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+          baseKey,
+          { name: "AES-GCM", length: 256 },
+          false,
+          usages
+        );
+        passBytes.fill(0);
+        return key;
+      }
+
+      function buildHeader(salt, iv) {
+        const header = new Uint8Array(MAGIC.length + 4 + salt.length + iv.length);
+        let offset = 0;
+        header.set(MAGIC, offset); offset += MAGIC.length;
+        header[offset++] = FORMAT_VERSION;
+        header[offset++] = MODE_PASSPHRASE;
+        header[offset++] = salt.length;
+        header.set(salt, offset); offset += salt.length;
+        header[offset++] = iv.length;
+        header.set(iv, offset);
+        return header;
+      }
+
+      function parseEnvelope(bytes) {
+        if (bytes.length < MAGIC.length + 4 + IV_LEN + 16) {
+          throw new Error("暗号化ファイルの形式が正しくないか、破損しています。");
+        }
+        for (let i = 0; i < MAGIC.length; i++) {
+          if (bytes[i] !== MAGIC[i]) {
+            throw new Error("AndroidCrypt 形式の暗号化ファイルではありません。");
+          }
+        }
+        let offset = MAGIC.length;
+        if (bytes[offset++] !== FORMAT_VERSION) {
+          throw new Error("サポートされていないバージョンです。");
+        }
+        const mode = bytes[offset++];
+        if (mode === MODE_KEYSTORE) {
+          throw new Error("Android アプリの端末鍵で暗号化されたファイルのため、Web 版では復号できません。");
+        }
+        if (mode !== MODE_PASSPHRASE) {
+          throw new Error("不明な暗号化形式です。");
+        }
+        const saltLen = bytes[offset++];
+        if (saltLen !== SALT_LEN || offset + saltLen + 1 >= bytes.length) {
+          throw new Error("ファイルヘッダーが破損しています。");
+        }
+        const salt = bytes.slice(offset, offset + saltLen);
+        offset += saltLen;
+
+        const ivLen = bytes[offset++];
+        if (ivLen < 12 || ivLen > 16 || offset + ivLen + 16 > bytes.length) {
+          throw new Error("ファイルヘッダーが破損しています。");
+        }
+        const iv = bytes.slice(offset, offset + ivLen);
+        offset += ivLen;
+
+        return {
+          salt,
+          iv,
+          headerBytes: bytes.slice(0, offset),
+          cipherBytes: bytes.slice(offset)
+        };
+      }
+
+      async function encryptBytes(plainBytes, passphrase) {
+        ensureWebCrypto();
+        const salt = crypto.getRandomValues(new Uint8Array(SALT_LEN));
+        const iv = crypto.getRandomValues(new Uint8Array(IV_LEN));
+        const header = buildHeader(salt, iv);
+        const key = await deriveAesKey(passphrase, salt, ["encrypt"]);
+        const encrypted = new Uint8Array(
+          await crypto.subtle.encrypt(
+            { name: "AES-GCM", iv, additionalData: header, tagLength: 128 },
+            key,
+            plainBytes
+          )
+        );
+        const out = new Uint8Array(header.length + encrypted.length);
+        out.set(header, 0);
+        out.set(encrypted, header.length);
+        return out;
+      }
+
+      async function decryptBytes(envelopeBytes, passphrase) {
+        ensureWebCrypto();
+        const { salt, iv, headerBytes, cipherBytes } = parseEnvelope(envelopeBytes);
+        const key = await deriveAesKey(passphrase, salt, ["decrypt"]);
+        try {
+          const decrypted = await crypto.subtle.decrypt(
+            { name: "AES-GCM", iv, additionalData: headerBytes, tagLength: 128 },
+            key,
+            cipherBytes
+          );
+          return new Uint8Array(decrypted);
+        } catch (_) {
+          throw new Error("復号に失敗しました。パスフレーズが異なるか、ファイルが破損しています。");
+        }
+      }
+
+      function formatSize(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function suggestOutputFileName(name, mode) {
+        const safe = (name || "file").trim();
+        if (mode === "encrypt") {
+          return safe.toLowerCase().endsWith(ENCRYPTED_EXT) ? safe : `${safe}${ENCRYPTED_EXT}`;
+        }
+        if (safe.toLowerCase().endsWith(ENCRYPTED_EXT) && safe.length > ENCRYPTED_EXT.length) {
+          return safe.slice(0, -ENCRYPTED_EXT.length);
+        }
+        return `decrypted_${safe}`;
+      }
+
+      function clearResult() {
+        if (state.resultObjectUrl) {
+          URL.revokeObjectURL(state.resultObjectUrl);
+          state.resultObjectUrl = null;
+        }
+        state.resultBlob = null;
+        state.resultFileName = "";
+        el.fileResultRow.classList.add("hidden");
+      }
+
+      function setSelectedFile(file) {
+        state.selectedFile = file;
+        clearResult();
+        clearBanners();
+        if (file) {
+          el.selectedFileName.textContent = file.name;
+          el.selectedFileMeta.textContent = formatSize(file.size);
+          el.dropzone.classList.add("hidden");
+          el.selectedFileRow.classList.remove("hidden");
+        } else {
+          el.fileInput.value = "";
+          el.selectedFileRow.classList.add("hidden");
+          el.dropzone.classList.remove("hidden");
+        }
+        renderUI();
+      }
+
+      function renderUI() {
+        const isEnc = state.mode === "encrypt";
+        el.modeEncryptBtn.classList.toggle("active", isEnc);
+        el.modeDecryptBtn.classList.toggle("active", !isEnc);
+        el.passphraseConfirmWrap.classList.toggle("hidden", !isEnc);
+
+        el.runFileBtn.disabled = state.isProcessing || !state.selectedFile;
+        if (state.isProcessing) {
+          el.runFileBtn.innerHTML = `<span class="spinner"></span><span>${isEnc ? "暗号化中..." : "復号中..."}</span>`;
+        } else {
+          el.runFileBtn.textContent = isEnc ? "暗号化して保存" : "復号して保存";
+        }
+      }
+
+      function triggerDownload() {
+        if (!state.resultObjectUrl || !state.resultFileName) return;
+        const a = document.createElement("a");
+        a.href = state.resultObjectUrl;
+        a.download = state.resultFileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      el.modeEncryptBtn.addEventListener("click", () => {
+        if (state.isProcessing) return;
+        state.mode = "encrypt";
+        clearBanners();
+        renderUI();
+      });
+
+      el.modeDecryptBtn.addEventListener("click", () => {
+        if (state.isProcessing) return;
+        state.mode = "decrypt";
+        clearBanners();
+        renderUI();
+      });
+
+      el.closeErrorBtn.addEventListener("click", () => el.errorBanner.classList.remove("show"));
+      el.closeStatusBtn.addEventListener("click", () => el.statusBanner.classList.remove("show"));
+
+      el.togglePassVisBtn.addEventListener("click", () => {
+        state.passVisible = !state.passVisible;
+        const inputType = state.passVisible ? "text" : "password";
+        el.passphraseInput.type = inputType;
+        el.passphraseConfirmInput.type = inputType;
+        el.eyeOpenIcon.classList.toggle("hidden", !state.passVisible);
+        el.eyeOffIcon.classList.toggle("hidden", state.passVisible);
+        el.togglePassVisBtn.setAttribute(
+          "aria-label",
+          state.passVisible ? "パスフレーズを隠す" : "パスフレーズを表示"
+        );
+      });
+
+      el.passphraseInput.addEventListener("input", clearBanners);
+      el.passphraseConfirmInput.addEventListener("input", clearBanners);
+
+      el.dropzone.addEventListener("click", () => el.fileInput.click());
+      el.dropzone.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          el.fileInput.click();
+        }
+      });
+      el.dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        el.dropzone.classList.add("dragover");
+      });
+      el.dropzone.addEventListener("dragleave", () => el.dropzone.classList.remove("dragover"));
+      el.dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        el.dropzone.classList.remove("dragover");
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) setSelectedFile(file);
+      });
+
+      el.fileInput.addEventListener("change", () => {
+        const file = el.fileInput.files && el.fileInput.files[0];
+        if (file) setSelectedFile(file);
+      });
+
+      el.clearFileBtn.addEventListener("click", () => setSelectedFile(null));
+
+      el.deleteOriginalCheck.addEventListener("change", () => {
+        el.deleteOriginalNote.classList.toggle("hidden", !el.deleteOriginalCheck.checked);
+      });
+
+      el.runFileBtn.addEventListener("click", async () => {
+        if (state.isProcessing || !state.selectedFile) return;
+        const passphrase = el.passphraseInput.value;
+        if (!passphrase) {
+          showError("パスフレーズを入力してください。");
+          el.passphraseInput.focus();
+          return;
+        }
+        if (state.mode === "encrypt") {
+          const confirmVal = el.passphraseConfirmInput.value;
+          if (!confirmVal) {
+            showError("確認用のパスフレーズを入力してください。");
+            el.passphraseConfirmInput.focus();
+            return;
+          }
+          if (passphrase !== confirmVal) {
+            showError("パスフレーズと確認用パスフレーズが一致しません。");
+            el.passphraseConfirmInput.focus();
+            return;
+          }
+        }
+
+        state.isProcessing = true;
+        clearBanners();
+        clearResult();
+        renderUI();
+
+        try {
+          const inputBytes = new Uint8Array(await state.selectedFile.arrayBuffer());
+          const outputBytes = state.mode === "encrypt"
+            ? await encryptBytes(inputBytes, passphrase)
+            : await decryptBytes(inputBytes, passphrase);
+
+          const outName = suggestOutputFileName(state.selectedFile.name, state.mode);
+          const blob = new Blob([outputBytes], { type: "application/octet-stream" });
+
+          state.resultBlob = blob;
+          state.resultFileName = outName;
+          state.resultObjectUrl = URL.createObjectURL(blob);
+
+          el.resultFileName.textContent = outName;
+          el.resultFileMeta.textContent = `${formatSize(blob.size)}・${state.mode === "encrypt" ? "暗号化完了" : "復号完了"}`;
+          el.fileResultRow.classList.remove("hidden");
+
+          let canShareFile = false;
+          try {
+            if (navigator.canShare) {
+              const testFile = new File([blob], outName, { type: "application/octet-stream" });
+              canShareFile = navigator.canShare({ files: [testFile] });
+            }
+          } catch (_) {}
+          el.shareFileBtn.classList.toggle("hidden", !canShareFile);
+
+          triggerDownload();
+          if (el.deleteOriginalCheck.checked) {
+            const origName = state.selectedFile.name;
+            state.selectedFile = null;
+            el.fileInput.value = "";
+            el.selectedFileRow.classList.add("hidden");
+            el.dropzone.classList.remove("hidden");
+            showStatus(
+              (state.mode === "encrypt" ? "暗号化して保存しました。" : "復号して保存しました。") +
+              `ブラウザからは端末内の元ファイル（${origName}）を直接削除できないため、ファイルアプリから手動で削除してください。`
+            );
+          } else {
+            showStatus(state.mode === "encrypt" ? "暗号化して保存しました。" : "復号して保存しました。");
+          }
+        } catch (err) {
+          showError(err && err.message ? err.message : "処理中にエラーが発生しました。");
+        } finally {
+          state.isProcessing = false;
+          renderUI();
+        }
+      });
+
+      el.downloadFileBtn.addEventListener("click", triggerDownload);
+
+      el.shareFileBtn.addEventListener("click", async () => {
+        if (!state.resultBlob || !state.resultFileName || !navigator.share) return;
+        try {
+          const file = new File([state.resultBlob], state.resultFileName, { type: "application/octet-stream" });
+          await navigator.share({ title: state.resultFileName, files: [file] });
+        } catch (_) {}
+      });
+
+      renderUI();
+    })();
+  </script>
+</body>
+</html>
