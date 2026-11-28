@@ -1,0 +1,36 @@
+name: Build and Test AndroidCrypt APK
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - '*.zip'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          ZIP_FILE=$(ls -1 *.zip | head -n 1)
+          unzip -o "$ZIP_FILE" -d extracted
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Run Unit Tests
+        working-directory: extracted/AndroidCrypt
+        run: gradle testDebugUnitTest --stacktrace
+      - name: Build Debug APK
+        working-directory: extracted/AndroidCrypt
+        run: gradle assembleDebug --stacktrace
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AndroidCrypt-debug-apk
+          path: extracted/AndroidCrypt/app/build/outputs/apk/debug/app-debug.apk
